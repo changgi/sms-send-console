@@ -1,0 +1,6 @@
+{
+  "provider": "static",
+  "mode": "static-demo",
+  "allowed_senders": ["01011112222", "0212345678"],
+  "note": "정적 데모입니다. 실제 발송은 FastAPI 서버(app/main.py)에서만 일어납니다."
+}

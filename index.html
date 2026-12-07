@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문자 발신 콘솔 — 보내기 전에 확인한다</title>
+<meta name="description" content="명단을 붙여 넣고 본문을 쓰면 바이트·형식·변수·발신번호를 보내기 전에 검사하는 문자 발신 콘솔. 기본값은 모의 발송(mock)이며 실제 발송은 설정을 켜야만 일어난다.">
+<meta name="theme-color" content="#1B3A57">
+<link rel="canonical" href="https://changgi.github.io/sms-send-console/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="문자 발신 콘솔 — 보내기 전에 확인한다">
+<meta property="og:description" content="명단·본문·변수·발신번호를 보내기 전에 검사. 기본 모의 발송, 실발송은 명시적 설정.">
+<meta property="og:url" content="https://changgi.github.io/sms-send-console/">
+<meta property="og:image" content="https://changgi.github.io/sms-send-console/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="문자 발신 콘솔 화면 — 발신 전 검사와 미리보기">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231B3A57'/%3E%3Cpath d='M7 9h18v11H14l-5 4v-4H7z' fill='none' stroke='%23FFFEFB' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/console.css">
+<script defer src="assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<div class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#main"><span class="mark">SMS</span> 문자 발신 콘솔</a>
+    <nav class="nav" aria-label="구역 이동">
+      <a href="#console">콘솔</a>
+      <a href="#guards">안전장치</a>
+      <a href="#providers">발송사</a>
+      <a href="#rules">규정</a>
+      <a href="#run">실행</a>
+    </nav>
+  </div>
+</div>
+
+<header class="page">
+  <div class="wrap">
+    <p class="eyebrow reveal">Send console · check before send</p>
+    <h1 class="reveal d1">보내기 전에 확인하는 문자 콘솔</h1>
+    <p class="lede reveal d2">문자는 되돌릴 수 없습니다. 잘못된 번호로 한 통, 빈 이름으로 한 통, 한도를 넘긴 본문 한 통은 <strong>이미 상대방의 휴대폰에 있습니다.</strong> 이 콘솔은 발송 버튼을 누르기 전에 명단·본문·변수·발신번호를 검사하고, 기본값을 모의 발송으로 둡니다.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:20px" class="reveal d2">
+      <span class="chip"><span class="dot off" id="apiDot"></span><b id="apiState">정적 데모</b></span>
+      <span class="chip">기본 모의 발송 · 실발송은 설정</span>
+      <span class="chip">발신번호 사전등록 확인</span>
+      <span class="chip">이력은 번호를 가려서 저장</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <div class="workspace" id="console">
+      <div>
+        <div class="card">
+          <p class="cardLabel">1 · 보내는 사람</p>
+          <div class="field">
+            <label for="sender">발신번호 <b id="senderState">등록 확인</b></label>
+            <select id="sender" aria-describedby="senderHint">
+              <option value="01011112222">010-1111-2222 (예시 등록번호)</option>
+              <option value="0212345678">02-1234-5678 (예시 대표번호)</option>
+              <option value="">직접 입력…</option>
+            </select>
+            <input type="text" id="senderCustom" placeholder="010-0000-0000" aria-label="발신번호 직접 입력">
+            <p class="hint" id="senderHint">실발송 모드에서는 발송사에 <strong>사전 등록된 번호</strong>만 통과합니다(전기통신사업법 제84조의2).</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <p class="cardLabel">2 · 받는 사람</p>
+          <div class="field">
+            <label for="recipients">명단 붙여넣기 (CSV 또는 줄바꿈) <b id="recipientsState">0명</b></label>
+            <textarea id="recipients" spellcheck="false" aria-describedby="recipientsHint">전화번호,이름,소속
+010-1234-5678,김철수,기록관리과
+010-2222-3333,이영희,교육센터
+010-2222-3333,중복번호,교육센터
+12345,잘못된번호,교육센터</textarea>
+            <p class="hint" id="recipientsHint">첫 줄이 머리글이면 <span class="mono">전화번호</span> 열을 찾고, 나머지 열은 본문의 <span class="mono">{변수}</span> 로 들어갑니다. 중복은 한 번만 보내고, 잘못된 번호는 이유와 함께 남깁니다.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <p class="cardLabel">3 · 본문</p>
+          <div class="field">
+            <label for="body">문자 내용 <b id="bodyState">SMS</b></label>
+            <textarea id="body" spellcheck="false">{이름}님, {소속} 교육 안내입니다.
+· 일시: 12월 15일 14:00
+· 장소: 기록관리교육센터 3층
+문의는 이 번호로 회신해 주세요.</textarea>
+            <ul class="tokens" id="tokens" aria-label="본문에서 찾은 변수"></ul>
+            <p class="hint">한글 45자(90바이트)까지 SMS, 2,000바이트까지 LMS입니다. 값이 없는 변수는 <strong>보내지 않고 막습니다.</strong></p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <p class="cardLabel">4 · 보내기 전 점검</p>
+          <div class="preview">
+            <p class="mono" style="margin:0 0 8px;font-size:12px;color:var(--ink-dim)">수신자 화면 미리보기</p>
+            <div class="bubble" id="preview">—<span class="meta" id="previewMeta"></span></div>
+            <dl class="metrics">
+              <div><dt>형식</dt><dd id="mKind">—</dd></div>
+              <div><dt>바이트</dt><dd id="mBytes">—</dd></div>
+              <div><dt>예상 요금</dt><dd id="mCost">—</dd></div>
+            </dl>
+          </div>
+          <ul class="blockers" id="blockers"></ul>
+          <div class="actions">
+            <label class="switch"><input type="checkbox" id="dryRun" checked> 모의 발송(실제로 보내지 않음)</label>
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" id="sendBtn">검사하고 발송</button>
+            <button class="btn ghost" type="button" id="resultBtn">결과 CSV 내려받기</button>
+          </div>
+          <p class="hint" id="sendNote">서버가 연결되지 않았으므로 화면에서만 검사합니다. 같은 검사를 서버(<span class="mono">/api/send</span>)가 다시 합니다.</p>
+        </div>
+
+        <div class="card">
+          <p class="cardLabel">5 · 발송 결과</p>
+          <div class="tablewrap">
+            <table>
+              <caption class="sr-only">발송 결과 목록</caption>
+              <thead><tr><th scope="col">번호</th><th scope="col">결과</th><th scope="col">식별자</th><th scope="col">사유</th></tr></thead>
+              <tbody id="resultBody"><tr><td colspan="4">아직 발송 기록이 없습니다.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="band" id="guards">
+    <div class="wrap">
+      <div class="band-head">
+        <div><p class="num">안전장치</p><h2>사고를 막는 네 겹</h2></div>
+        <p>발송 도구의 사고는 대부분 "한 번 더 확인"으로 막힙니다. 이 콘솔은 화면·서버·발송사·기록 네 층에서 같은 규칙을 다시 봅니다.</p>
+      </div>
+      <div class="grid g3">
+        <div class="card"><p class="num">01</p><h3>기본이 모의 발송</h3><p><span class="mono">SMS_PROVIDER</span> 를 지정하지 않으면 mock 입니다. 실제로 나가지 않고 결과 형식만 확인합니다.</p></div>
+        <div class="card"><p class="num">02</p><h3>서버가 다시 검사</h3><p>화면 검사를 신뢰하지 않습니다. 같은 규칙을 <span class="mono">app/core.py</span> 가 다시 적용하고, 막히면 422로 거부합니다.</p></div>
+        <div class="card"><p class="num">03</p><h3>화이트리스트·한도</h3><p><span class="mono">SMS_ALLOWED_TO</span> 로 테스트 번호만 허용하고, IP당 시간당·하루 총량을 제한합니다.</p></div>
+        <div class="card"><p class="num">04</p><h3>가린 이력</h3><p>이력에는 <span class="mono">010****5678</span> 처럼 가린 번호만 남습니다. 본문은 결과 CSV에만, 사용자가 원할 때만.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="providers">
+    <div class="wrap">
+      <div class="band-head">
+        <div><p class="num">발송사</p><h2>어댑터 하나로 갈아 끼운다</h2></div>
+        <p>세 공급자를 같은 모양(<span class="mono">send_many</span>)으로 통일했습니다. 키가 없으면 mock 으로만 동작하며, 발송사가 바뀌어도 화면·검사·이력은 그대로입니다.</p>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th scope="col">공급자</th><th scope="col">용도</th><th scope="col">필요한 설정</th><th scope="col">특징</th></tr></thead>
+          <tbody>
+            <tr><td>mock</td><td>기본값·시험</td><td class="mono">없음</td><td>실제 발송 없음, 결과 형식 검증</td></tr>
+            <tr><td>solapi</td><td>국내 발송</td><td class="mono">SOLAPI_API_KEY/SECRET, SMS_FROM</td><td>HMAC-SHA256 서명, 발신번호 사전등록 필수</td></tr>
+            <tr><td>twilio</td><td>해외·국제</td><td class="mono">TWILIO_ACCOUNT_SID/AUTH_TOKEN</td><td>E.164 형식 변환, 국가별 발신 권한 필요</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" style="margin-top:18px"><b>키는 저장소에 없습니다.</b> 모든 키는 환경변수로만 읽고, <span class="mono">.env</span> 는 <span class="mono">.gitignore</span> 에 있습니다. 저장소에는 <span class="mono">.env.example</span> 만 둡니다.</p>
+    </div>
+  </section>
+
+  <section class="band" id="rules">
+    <div class="wrap">
+      <div class="band-head">
+        <div><p class="num">규정</p><h2>기술보다 먼저 확인할 것</h2></div>
+        <p>문자 발송은 기술 문제가 아니라 규정 문제로 막히는 일이 많습니다. 아래 세 가지는 발송사 콘솔에서 먼저 해결해야 합니다.</p>
+      </div>
+      <div class="grid g3">
+        <div class="card"><h3>발신번호 사전등록</h3><p>전기통신사업법 제84조의2. 미등록 발신번호는 통신사가 차단합니다. 발송사 콘솔에서 본인인증 또는 서류로 등록합니다.</p></div>
+        <div class="card"><h3>광고성 문자 표기</h3><p>정보통신망법 제50조. 광고성 정보에는 <span class="mono">(광고)</span> 표기와 무료 수신거부 방법이 필요합니다. 콘솔이 본문에서 이 누락을 잡습니다.</p></div>
+        <div class="card"><h3>야간 발송 제한</h3><p>광고성 정보는 원칙적으로 21시~08시 발송이 제한됩니다. 업무 안내라도 수신자가 동의한 범위를 확인하세요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="run">
+    <div class="wrap">
+      <div class="band-head">
+        <div><p class="num">실행</p><h2>로컬에서 5분</h2></div>
+        <p>서버는 FastAPI 한 파일입니다. 명단 검사 규칙은 <span class="mono">app/core.py</span>, 발송사 어댑터는 <span class="mono">app/providers.py</span>, 화면은 이 페이지 그대로입니다.</p>
+      </div>
+      <div class="card">
+        <div class="cmd"><code>python -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -r requirements.txt</code><button type="button" data-copy>복사</button></div>
+        <div class="cmd"><code>SMS_PROVIDER=mock uvicorn app.main:app --reload</code><button type="button" data-copy>복사</button></div>
+        <div class="cmd"><code>python -m pytest -q</code><button type="button" data-copy>복사</button></div>
+        <p class="hint" style="margin-top:12px">실발송으로 바꾸려면 <span class="mono">.env.example</span> 을 복사해 키를 채우고 <span class="mono">SMS_PROVIDER</span> 를 지정합니다. 그 전까지는 어떤 요청도 실제로 나가지 않습니다.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h3>문자 발신 콘솔</h3>
+        <p style="max-width:44ch">명단·본문·변수·발신번호를 보내기 전에 검사하는 로컬 도구. 기본은 모의 발송이고, 서버가 화면과 같은 규칙으로 다시 검사합니다.</p>
+      </div>
+      <div>
+        <h3>바로가기</h3>
+        <ul>
+          <li><a href="#console">콘솔로 돌아가기</a></li>
+          <li><a href="#guards">안전장치 네 겹</a></li>
+          <li><a href="#providers">발송사 어댑터</a></li>
+          <li><a href="#rules">발송 전 규정</a></li>
+          <li><a href="https://github.com/changgi/sms-send-console">GitHub 저장소</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>출처 · 라이선스</h3>
+        <ul>
+          <li>코드: MIT · 송창기</li>
+          <li>서버: FastAPI · Python 3.10+</li>
+          <li>버전: <span class="mono">v1.0.0</span></li>
+          <li>2026 · 송창기</li>
+        </ul>
+      </div>
+    </div>
+    <div class="colophon">
+      <span>© <span id="year">2026</span> 송창기 · 기록관리 × AI</span>
+      <span>정적 데모에서는 어떤 문자도 실제로 발송되지 않습니다</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  var C = window.SmsCore;
+  if (!C) return;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var REGISTERED = ["01011112222", "0212345678"];   // 예시: 발송사에 등록된 번호
+  var allowed = REGISTERED.slice();
+  var hasApi = false;
+  var lastResults = [];
+  var lastMeta = null;
+
+  function senderValue() {
+    var sel = $("sender").value;
+    if (sel) return sel;
+    return $("senderCustom").value.trim();
+  }
+
+  function valuesFor(text, parsed) {
+    if (!parsed.list.length) return { text: text, values: {} };
+    var first = parsed.list[0];
+    return { text: text, values: first.values || {} };
+  }
+
+  function update() {
+    var text = $("body").value;
+    var parsed = C.parseRecipients($("recipients").value, text);
+    var sender = senderValue();
+
+    // 발신번호 상태
+    var okSender = allowed.some(function (a) { return C.normalize(a) === C.normalize(sender); }) || sender === "";
+    $("senderState").textContent = sender === "" ? "번호 필요" : (okSender ? "등록 확인" : "미등록");
+    $("senderState").style.color = okSender && sender ? "var(--ok)" : "var(--signal)";
+
+    // 수신자 상태
+    var valid = parsed.list.filter(function (r) { return r.valid; });
+    $("recipientsState").textContent = valid.length + "명" +
+      (parsed.duplicates ? " · 중복 " + parsed.duplicates : "") +
+      (parsed.invalid ? " · 오류 " + parsed.invalid : "");
+
+    // 변수 칩
+    var vars = C.variables(text);
+    var chips = $("tokens");
+    chips.innerHTML = "";
+    vars.forEach(function (v) {
+      var li = document.createElement("li");
+      li.textContent = "{" + v + "}";
+      chips.appendChild(li);
+    });
+    if (!vars.length) {
+      var li = document.createElement("li");
+      li.textContent = "변수 없음";
+      chips.appendChild(li);
+    }
+
+    // 미리보기(첫 수신자 기준)
+    var shape = C.classify(text, false);
+    $("bodyState").textContent = shape.kind;
+    var rendered = C.render(text, parsed.list.length ? parsed.list[0].values : {});
+    var bubble = $("preview");
+    bubble.textContent = rendered || "본문을 입력하세요";
+    var meta = document.createElement("span");
+    meta.className = "meta";
+    meta.textContent = (parsed.list.length ? C.mask(parsed.list[0].number) + " · " : "") +
+      shape.kind + " · " + shape.bytes + "바이트";
+    bubble.appendChild(meta);
+
+    $("mKind").textContent = shape.kind;
+    $("mBytes").textContent = shape.bytes + (shape.kind === "SMS" ? "/90" : "/2000");
+    $("mCost").textContent = "약 " + C.cost(valid.length, shape.kind).toLocaleString() + "원";
+
+    // 차단 사유
+    var check = C.check(text, sender, allowed, false);
+    var blockers = check.blockers.slice();
+    if (!valid.length) blockers.push("유효한 수신자가 없습니다");
+    if (parsed.invalid) blockers.push("형식이 잘못된 번호 " + parsed.invalid + "건은 발송에서 제외됩니다");
+    if (vars.length) {
+      var missing = parsed.list.filter(function (r) {
+        return r.valid && vars.some(function (v) { return !(v in (r.values || {})) || r.values[v] === ""; });
+      }).length;
+      if (missing) blockers.push("변수 값이 비어 있는 수신자 " + missing + "명");
+    }
+    var list = $("blockers");
+    list.innerHTML = "";
+    if (!blockers.length) {
+      var ok = document.createElement("li");
+      ok.className = "ok";
+      ok.textContent = "발송 전 검사 통과 — " + valid.length + "명에게 " + shape.kind + " 1건씩";
+      list.appendChild(ok);
+    } else {
+      blockers.forEach(function (b) {
+        var li = document.createElement("li");
+        li.textContent = b;
+        list.appendChild(li);
+      });
+    }
+
+    lastMeta = { text: text, sender: sender, shape: shape, parsed: parsed, valid: valid };
+  }
+
+  function renderResults(rows, dryRun, provider) {
+    var body = $("resultBody");
+    body.innerHTML = "";
+    if (!rows.length) {
+      body.innerHTML = "<tr><td colspan='4'>아직 발송 기록이 없습니다.</td></tr>";
+      return;
+    }
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      [C.mask(r.to), r.ok ? "성공" : "실패", r.message_id || "—", r.error || (dryRun ? "모의 발송" : "—")].forEach(function (v, i) {
+        var td = document.createElement("td");
+        if (i === 1) td.style.color = r.ok ? "var(--ok)" : "var(--signal)";
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var note = $("sendNote");
+    note.textContent = provider === "api"
+      ? "서버 응답을 표시합니다. 모의 발송 결과에는 dry- 식별자가 붙습니다."
+      : "화면에서 계산한 결과입니다(서버 미연결). 실제 발송은 일어나지 않았습니다.";
+  }
+
+  function emulateSend() {
+    var rows = lastMeta.valid.map(function (r, i) {
+      return { to: r.number, ok: true, message_id: "dry-" + String(i + 1).padStart(4, "0"), error: null, dry_run: true };
+    });
+    lastResults = rows;
+    renderResults(rows, true, "client");
+  }
+
+  function send() {
+    update();
+    var blockers = $("blockers").querySelectorAll("li:not(.ok)");
+    if (blockers.length) {
+      $("sendNote").textContent = "차단 사유를 먼저 해결해야 발송할 수 있습니다.";
+      return;
+    }
+    var payload = {
+      text: lastMeta.text,
+      recipients_csv: $("recipients").value,
+      sender: lastMeta.sender,
+      dry_run: $("dryRun").checked || true
+    };
+    if (!hasApi) { emulateSend(); return; }
+    fetch("/api/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          $("sendNote").textContent = "서버가 거부했습니다: " + (res.data.detail || "").toString();
+          return;
+        }
+        lastResults = res.data.results || [];
+        renderResults(lastResults, res.data.dry_run, "api");
+      }).catch(function () {
+        $("sendNote").textContent = "서버 응답이 없어 화면 결과로 대체했습니다.";
+        emulateSend();
+      });
+  }
+
+  function downloadCsv() {
+    if (!lastResults.length) { $("sendNote").textContent = "먼저 발송해 주세요."; return; }
+    var lines = ["to,ok,message_id,error"];
+    lastResults.forEach(function (r) {
+      lines.push([r.to, r.ok, r.message_id || "", (r.error || "").replace(/,/g, " ")].join(","));
+    });
+    var blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "send-results.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // 모드 판별은 정적 파일로 한다 — 없는 주소를 부르면 콘솔에 404 가 남기 때문
+  fetch("api/status.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("no api"); return r.json(); })
+    .then(function (cfg) {
+      if (cfg.mode === "server") {
+        hasApi = true;
+        $("apiState").textContent = "API 연결 · " + cfg.provider;
+        $("apiDot").className = "dot";
+      } else {
+        $("apiState").textContent = "정적 데모 · 실제 발송 없음";
+        $("apiDot").className = "dot off";
+      }
+      if (cfg.allowed_senders && cfg.allowed_senders.length) {
+        allowed = cfg.allowed_senders.map(C.normalize);
+      }
+      update();
+    })
+    .catch(function () {
+      $("apiState").textContent = "정적 데모 · 실제 발송 없음";
+      $("apiDot").className = "dot off";
+    });
+
+  $("sender").addEventListener("change", function () {
+    var custom = $("senderCustom");
+    custom.style.display = this.value ? "none" : "block";
+    update();
+  });
+  $("senderCustom").addEventListener("input", update);
+  ["recipients", "body"].forEach(function (id) {
+    $(id).addEventListener("input", update);
+  });
+  $("sendBtn").addEventListener("click", send);
+  $("resultBtn").addEventListener("click", downloadCsv);
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (t && t.hasAttribute && t.hasAttribute("data-copy")) {
+      var code = t.parentElement.querySelector("code");
+      if (!code) return;
+      var text = code.textContent;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () {
+          var old = t.textContent; t.textContent = "복사됨";
+          setTimeout(function () { t.textContent = old; }, 1400);
+        }).catch(function () { t.textContent = "수동 복사"; });
+      }
+    }
+  });
+  $("sender").dispatchEvent(new Event("change"));
+  $("year").textContent = new Date().getFullYear();
+  update();
+});
+</script>
+</body>
+</html>
