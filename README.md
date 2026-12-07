@@ -4,7 +4,7 @@
 기본값을 **모의 발송(mock)** 으로 두는 문자 발신 도구입니다.
 
 - 라이브(정적 데모): <https://changgi.github.io/sms-send-console/>
-- 미러: <https://sms-send-console.vercel.app/>
+- 미러: <https://sms-send-console-alpha.vercel.app/>
 - 서버: FastAPI 1개 앱 · 화면: 단일 HTML · 테스트 43건 · 서버↔화면 규칙 대조 18건
 - design-17 **100.0 A+** · 가로 넘침 0px · 콘솔 오류 0
 
@@ -101,7 +101,13 @@ make check                          # 위 둘
 - 한도는 서버 1대 기준 근사치입니다. 인스턴스를 늘리면 Redis 같은 공용 저장소로 옮겨야 합니다.
 - 발송사 요금·발신번호 등록·야간 광고 제한은 발송사 콘솔과 규정을 따릅니다.
 
-## 8. 출처
+## 8. 배포 메모
+
+Vercel 의 `sms-send-console` 이라는 이름은 다른(무관한) 프로젝트가 이미 쓰고 있어,
+이 저장소의 배포에는 `-alpha` 접미사가 붙은 주소를 씁니다. Pages 와 Vercel 두 곳 모두
+같은 정적 파일을 올리며, 서버 기능(FastAPI)은 로컬/별도 호스팅에서만 동작합니다.
+
+## 9. 출처
 
 2026-09-11 세션의 `문자 발송 웹앱(sms-app)` 을 프로젝트로 다시 세운 것입니다.
 화면(정적)·서버(FastAPI)·CLI·검사 규칙·테스트·대조 하네스를 갖췄고,
