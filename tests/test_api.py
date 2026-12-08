@@ -155,3 +155,52 @@ def test_rate_limiter_window_and_daily_cap():
     limiter.record("1.1.1.1", 2)
     limiter.record("2.2.2.2", 1)
     assert not limiter.check("2.2.2.2", 1)[0]       # 하루 총량 5 소진
+
+
+# ── 민감정보(PII) 가드 — 2026-12-08, kofiu-harness v7 이식 ─────────────────
+def test_preview_reports_pii_without_raw_values(client):
+    r = client.post("/api/preview", json=_payload(text="주민번호 900101-1234567 확인 부탁"))
+    data = r.json()
+    assert r.status_code == 200
+    assert data["pii"]["hard_total"] == 1
+    assert data["pii"]["by_type"][0]["type"] == "rrn"
+    assert data["pii"]["by_type"][0]["samples"] == ["900101-1******"]
+    assert "900101-1234567" not in r.text  # 원문은 응답에 싣지 않는다
+
+
+def test_send_blocks_resident_number(client):
+    r = client.post("/api/send", json=_payload(text="주민번호 900101-1234567 입니다"))
+    assert r.status_code == 422
+    assert "주민등록번호" in str(r.json()["detail"])
+
+
+def test_send_blocks_card_number(client):
+    r = client.post("/api/send", json=_payload(text="카드 4242-4242-4242-4242 결제"))
+    assert r.status_code == 422
+    assert "카드번호" in str(r.json()["detail"])
+
+
+def test_send_allows_warning_level_pii(client):
+    r = client.post("/api/send", json=_payload(text="문의 010-1234-5678 로 주세요"))
+    assert r.status_code == 200
+    assert r.json()["dry_run"] is True
+
+
+def test_send_allows_masked_text(client):
+    r = client.post("/api/send", json=_payload(text="주민번호 900101-1****** 입니다"))
+    assert r.status_code == 200
+
+
+def test_csv_hard_pii_blocks_send(client):
+    csv = "전화번호,이름,메모\n01012345678,김철수,주민 900101-1234567"
+    r = client.post("/api/send", json=_payload(text="{이름}님 안내", recipients_csv=csv))
+    assert r.status_code == 422
+    assert "명단" in str(r.json()["detail"])
+
+
+def test_variable_value_with_pii_blocks_send(client):
+    csv = "전화번호,이름,메모\n01012345678,김철수,계좌 110-552-778811"
+    r = client.post("/api/preview", json=_payload(text="{이름}님 {메모}", recipients_csv=csv))
+    data = r.json()
+    assert data["pii_csv"]["total"] >= 1
+    assert any("명단" in b for b in data["blockers"]) is False  # 계좌는 경고 수준

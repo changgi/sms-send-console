@@ -21,6 +21,8 @@ import io
 import re
 from dataclasses import dataclass, field
 
+from .pii import mask_text, scan_fields, scan_pii, summarize
+
 SMS_BYTES = 90
 LMS_BYTES = 2000
 VARIABLE = re.compile(r"\{([^{}\s][^{}]*)\}")
@@ -236,16 +238,17 @@ class BodyCheck:
     ok: bool
     problems: list[str]
     shape: MessageShape
+    pii: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
-        return {"ok": self.ok, "problems": self.problems, **self.shape.as_dict()}
+        return {"ok": self.ok, "problems": self.problems, "pii": self.pii, **self.shape.as_dict()}
 
 
 SPAM_HINTS = ("광고", "수신거부", "(광고)")
 
 
 def check_body(text: str, has_image: bool = False) -> BodyCheck:
-    """본문 자체의 문제(빈 본문·과길이·광고 표기 누락)를 본다."""
+    """본문 자체의 문제(빈 본문·과길이·광고 표기 누락)와 민감정보를 본다."""
     problems = []
     shape = classify_message(text, has_image)
     if not text.strip():
@@ -254,7 +257,10 @@ def check_body(text: str, has_image: bool = False) -> BodyCheck:
         problems.append(f"LMS 한도를 {shape.over_by}바이트 초과합니다")
     if any(h in text for h in ("광고", "홍보", "이벤트")) and "수신거부" not in text:
         problems.append("광고성 문자에는 수신거부 안내가 필요합니다(정보통신망법 제50조)")
-    return BodyCheck(not problems, problems, shape)
+    # 민감정보: 주민등록번호·카드번호는 차단, 전화·계좌·이메일은 경고
+    pii = summarize(scan_pii(text))
+    problems.extend(pii["blockers"])
+    return BodyCheck(not problems, problems, shape, pii)
 
 
 def cost_estimate(count: int, kind: str, unit_sms: int = 20, unit_lms: int = 50) -> int:

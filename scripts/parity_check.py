@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from app.core import (byte_length, classify_message, is_valid_number,  # noqa: E402
                       mask_number, normalize_kr, parse_recipients,
                       template_variables)
+from app.pii import mask_text, scan_pii, summarize  # noqa: E402
 
 CASES = {
     "numbers": ["010-1234-5678", "+82 10 1234 5678", "02-123-4567",
@@ -38,12 +39,23 @@ CASES = {
         "01012345678,김철수\n01022223333,이영희",
         "",
     ],
+    "pii": [
+        "안녕하세요 {이름}님, 12월 15일 교육 안내입니다.",
+        "주민번호 900101-1234567 확인 부탁드립니다",
+        "9001011234567",
+        "카드 4242-4242-4242-4242 로 결제했습니다",
+        "계좌 110-552-778811 로 입금해 주세요",
+        "문의 010-1234-5678",
+        "메일 honggildong@naver.com 으로 회신",
+        "1234-5678-9012-3456",
+        "가짜 2026-13-45-1234567",
+    ],
 }
 
-NODE_SNIPPET = r"""
+NODE_SNIPPET = NODE_SNIPPET = r"""
 const C = require(process.argv[1]);
 const input = JSON.parse(process.argv[2]);
-const out = {numbers: {}, texts: {}, templates: {}, csv: {}};
+const out = {numbers: {}, texts: {}, templates: {}, csv: {}, pii: {}};
 for (const n of input.numbers) {
   out.numbers[n] = {norm: C.normalize(n), valid: C.isValid(n), mask: C.mask(n)};
 }
@@ -56,6 +68,17 @@ for (const c of input.csv) {
   const r = C.parseRecipients(c, input.template);
   out.csv[c] = {valid: r.list.filter(x => x.valid).length, invalid: r.invalid,
                 duplicates: r.duplicates, variables: r.variables};
+}
+for (const t of input.pii) {
+  const f = C.scanPii(t);
+  const s = C.piiSummary(f);
+  out.pii[t] = {
+    findings: f.map(x => [x.type, x.start, x.end, x.masked, x.hard]),
+    masked: C.maskPii(t),
+    summary: {total: s.total, hard_total: s.hardTotal,
+              by_type: s.byType.map(x => [x.type, x.count, x.hard, x.samples]),
+              blockers: s.blockers}
+  };
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -73,7 +96,7 @@ def node_results() -> dict:
 
 
 def python_results() -> dict:
-    out = {"numbers": {}, "texts": {}, "templates": {}, "csv": {}}
+    out = {"numbers": {}, "texts": {}, "templates": {}, "csv": {}, "pii": {}}
     for n in CASES["numbers"]:
         out["numbers"][n] = {"norm": normalize_kr(n), "valid": is_valid_number(n),
                              "mask": mask_number(n)}
@@ -87,6 +110,16 @@ def python_results() -> dict:
         r = parse_recipients(c, "{이름}님({소속}) 안내")
         out["csv"][c] = {"valid": len(r.valid_recipients), "invalid": r.invalid,
                          "duplicates": r.duplicates, "variables": r.variables}
+    for t in CASES["pii"]:
+        findings = scan_pii(t)
+        s = summarize(findings)
+        out["pii"][t] = {
+            "findings": [[f["type"], f["start"], f["end"], f["masked"], f["hard"]] for f in findings],
+            "masked": mask_text(t, findings),
+            "summary": {"total": s["total"], "hard_total": s["hard_total"],
+                        "by_type": [[b["type"], b["count"], b["hard"], b["samples"]] for b in s["by_type"]],
+                        "blockers": s["blockers"]},
+        }
     return out
 
 
@@ -97,7 +130,7 @@ def main(argv=None):
 
     py, js = python_results(), node_results()
     diffs = []
-    for group in ("numbers", "texts", "templates", "csv"):
+    for group in ("numbers", "texts", "templates", "csv", "pii"):
         for key, value in py[group].items():
             other = js[group].get(key)
             if other != value:

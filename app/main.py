@@ -8,7 +8,9 @@
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 from collections import deque
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from pydantic import BaseModel, Field
 from .core import (check_body, check_sender, cost_estimate, mask_number,
                    normalize_kr, parse_recipients, render_template,
                    template_variables)
+from .pii import scan_fields, scan_pii
 from .providers import RateLimiter, Settings, get_provider
 
 BASE = Path(__file__).resolve().parent.parent
@@ -62,6 +65,10 @@ def _build(req: PreviewRequest) -> dict:
     sender_ok, sender_reason = check_sender(req.sender or settings.sender,
                                             settings.allowed_senders or [])
     blockers = list(body.problems)
+    csv_pii = scan_fields(list(csv.reader(io.StringIO(req.recipients_csv or ""))))
+    hard_csv = [t["label"] for t in csv_pii["by_type"] if t["hard"]]
+    if hard_csv:
+        blockers.append(f"명단에 {'·'.join(hard_csv)}가 있습니다 — 변수로 본문에 들어가면 발송이 막힙니다")
     if not sender_ok:
         blockers.append(sender_reason)
     if not parsed.valid_recipients:
@@ -81,6 +88,8 @@ def _build(req: PreviewRequest) -> dict:
         "shape": body.shape.as_dict(),
         "body_ok": body.ok,
         "problems": body.problems,
+        "pii": body.pii,
+        "pii_csv": csv_pii,
         "blockers": blockers,
         "recipients": {
             "valid": len(parsed.valid_recipients),
@@ -165,6 +174,9 @@ async def send(req: SendRequest, request: Request,
             text = render_template(req.text, r.values)
         except KeyError as exc:
             raise HTTPException(422, f"{mask_number(r.number)} 의 변수 값이 없습니다: {exc}")
+        hard = [f for f in scan_pii(text) if f["hard"]]
+        if hard:
+            raise HTTPException(422, f"{mask_number(r.number)} 에게 보낼 본문에 {hard[0]['label']}가 있습니다")
         messages.append({"to": normalize_kr(r.number), "text": text})
         prepared.append(r)
 

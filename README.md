@@ -5,7 +5,8 @@
 
 - 라이브(정적 데모): <https://changgi.github.io/sms-send-console/>
 - 미러: <https://sms-send-console-alpha.vercel.app/>
-- 서버: FastAPI 1개 앱 · 화면: 단일 HTML · 테스트 43건 · 서버↔화면 규칙 대조 18건
+- 서버: FastAPI 1개 앱 · 화면: 단일 HTML · 테스트 62건 · 서버↔화면 규칙 대조 27건
+- **민감정보 사전 검사** — 본문·명단의 주민등록번호·카드번호는 발송 차단, 전화·계좌·이메일은 경고 (브라우저 안에서 0바이트)
 - design-17 **100.0 A+** · 가로 넘침 0px · 콘솔 오류 0
 
 > 문자의 사고는 되돌릴 수 없습니다. 잘못된 번호로 한 통, 빈 이름으로 한 통은
@@ -23,6 +24,7 @@
 | 발신번호 | 등록 목록에 없으면 차단 | 사전등록제 위반으로 전량 실패 |
 | 광고 표기 | 광고·홍보 문구에 수신거부 안내가 없으면 경고 | 정보통신망법 제50조 위반 |
 | 한도 | IP당 시간당·하루 총량·1회 인원 | 실수로 수천 건 발송 |
+| **민감정보** | 본문·명단의 주민등록번호·카드번호(차단) · 전화·계좌·이메일(경고), 원클릭 마스킹 | 개인정보가 문자로 나가 **되돌릴 수 없게** 되는 일 |
 
 ## 2. 안전장치 (기본값이 안전한 쪽)
 
@@ -31,6 +33,7 @@
 3. `SMS_ALLOWED_TO` 를 채우면 그 번호로만 보낼 수 있습니다(테스트용).
 4. 이력에는 가린 번호(`010****5678`)만 남습니다.
 5. 서버는 화면의 검사를 신뢰하지 않고 **같은 규칙을 다시 적용**합니다(422 거부).
+6. **민감정보는 마스킹 전에는 나가지 않습니다.** 주민등록번호·카드번호가 본문(변수 치환 후)이나 명단에 있으면 422로 막고, 응답에는 원문 대신 가린 값(`900101-1******`)만 싣습니다.
 
 ## 3. 구조
 
@@ -40,13 +43,15 @@ sms-send-console/
 ├── api/status.json         # 정적 배포판의 모드 표시(404 없이 판별)
 ├── app/
 │   ├── core.py             # 검사 규칙 — 서버·CLI 의 단일 구현
+│   ├── pii.py              # 민감정보 탐지·마스킹 (kofiu-harness v7 이식)
 │   ├── providers.py        # mock · solapi(HMAC) · twilio 어댑터, 한도기
 │   └── main.py             # FastAPI: /api/preview /api/send /api/history
 ├── assets/core.js          # 화면용 거울 구현(같은 규칙, 미리보기용)
 ├── assets/console.css      # 디자인 시스템
 ├── cli.py                  # preview · send (기본 모의)
-├── scripts/parity_check.py # 서버 규칙 ↔ 화면 규칙 대조 하네스
-├── tests/                  # pytest 43건(core 31 · api/providers 12)
+├── scripts/parity_check.py # 서버 규칙 ↔ 화면 규칙 대조 하네스(27표본)
+├── scripts/check_pii_ui.py # 민감정보 가드 실동작 확인(Playwright)
+├── tests/                  # pytest 62건(core 31 · api/providers 19 · pii 12)
 ├── skill/SKILL.md          # 도구를 확장·운영하는 절차
 └── examples/recipients.csv
 ```
@@ -76,8 +81,9 @@ python cli.py send --text "{이름}님 안내" --csv examples/recipients.csv \
 ## 5. 검증
 
 ```bash
-python -m pytest -q                 # 43 passed
-python scripts/parity_check.py      # 서버 ↔ 화면 규칙 18건 불일치 0
+python -m pytest -q                 # 62 passed
+python scripts/parity_check.py      # 서버 ↔ 화면 규칙 27건 불일치 0
+python scripts/check_pii_ui.py      # 민감정보 가드 UI 실동작(브라우저)
 make check                          # 위 둘
 ```
 

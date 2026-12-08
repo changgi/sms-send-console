@@ -128,11 +128,190 @@
   }
   function cost(count, kind) { return count * (kind === "SMS" ? 20 : 50); }
 
+  /* ─────────────────────────────────────────────────────────────
+   * 민감정보(PII) 사전 검사 — app/pii.py 의 거울 (0바이트, 브라우저 안에서만)
+   *
+   * hard(차단): 주민등록번호·카드번호 — 문자에 실려 나가면 되돌릴 수 없다.
+   * warn(경고): 전화번호·계좌번호·이메일 — 안내 문구에 정당하게 들어갈 수 있다.
+   * ───────────────────────────────────────────────────────────── */
+  var PII_LABELS = { rrn: "주민등록번호", card: "카드번호", phone: "전화번호", acct: "계좌번호", email: "이메일" };
+  var PII_ORDER = ["rrn", "card", "phone", "acct", "email"];
+  var HARD = { rrn: 1, card: 1 };
+  var RRN_HYPHEN = /[0-9]{6}-[0-9]{7}/g;
+  var RRN_PLAIN = /[0-9]{13}/g;
+  var CARD_SEP = /([0-9]{4})([- ]?)([0-9]{4})\2([0-9]{4})\2([0-9]{4})/g;
+  var CARD_PLAIN = /[0-9]{16}/g;
+  var PHONE_MOBILE = /01[016789][- ]?[0-9]{3,4}[- ]?[0-9]{4}/g;
+  var PHONE_LAND = /0(?:2|[3-6][0-9])[- ]?[0-9]{3,4}[- ]?[0-9]{4}/g;
+  var ACCT = /[0-9]{2,6}(?:-[0-9]{2,6}){1,3}/g;
+  var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+
+  function isDigit(ch) { return ch >= "0" && ch <= "9"; }
+  function digitsOf(text) {
+    var out = "";
+    for (var i = 0; i < text.length; i++) if (isDigit(text[i])) out += text[i];
+    return out;
+  }
+  function isBoundary(text, start, end) {
+    if (start > 0 && isDigit(text[start - 1])) return false;
+    if (end < text.length && isDigit(text[end])) return false;
+    return true;
+  }
+  function luhn(digits) {
+    var total = 0;
+    for (var i = 0; i < digits.length; i++) {
+      var n = digits.charCodeAt(digits.length - 1 - i) - 48;
+      if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+      total += n;
+    }
+    return total % 10 === 0;
+  }
+  function validRrn(text, start, end) {
+    var d = digitsOf(text.slice(start, end));
+    if (d.length !== 13 || !isBoundary(text, start, end)) return false;
+    var month = parseInt(d.slice(2, 4), 10), day = parseInt(d.slice(4, 6), 10);
+    if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return false;
+    return "12345678".indexOf(d[6]) >= 0;
+  }
+  function validCard(text, start, end) {
+    var d = digitsOf(text.slice(start, end));
+    if (d.length !== 16 || !isBoundary(text, start, end)) return false;
+    return luhn(d);
+  }
+  function matches(rx, text) {
+    var out = [], m;
+    rx.lastIndex = 0;
+    while ((m = rx.exec(text)) !== null) {
+      out.push([m.index, m.index + m[0].length]);
+      if (m.index === rx.lastIndex) rx.lastIndex += 1;
+    }
+    return out;
+  }
+  function maskRrn(raw) {
+    var d = digitsOf(raw);
+    if (d.length !== 13) return new Array(raw.length + 1).join("*");
+    return d.slice(0, 6) + "-" + d[6] + "******";
+  }
+  function maskCard(raw) {
+    var d = digitsOf(raw);
+    if (d.length !== 16) return new Array(raw.length + 1).join("*");
+    return d.slice(0, 4) + "-****-****-" + d.slice(-4);
+  }
+  function maskEdges(raw) {
+    var d = digitsOf(raw);
+    if (d.length < 8) return new Array(raw.length + 1).join("*");
+    var out = "", seen = 0;
+    for (var i = 0; i < raw.length; i++) {
+      var ch = raw[i];
+      if (isDigit(ch)) {
+        var keep = seen < 3 || seen >= d.length - 4;
+        out += keep ? ch : "*";
+        seen += 1;
+      } else out += ch;
+    }
+    return out;
+  }
+  function maskAcct(raw) {
+    var out = "", seen = 0;
+    for (var i = 0; i < raw.length; i++) {
+      var ch = raw[i];
+      if (isDigit(ch)) { out += seen < 3 ? ch : "*"; seen += 1; }
+      else out += ch;
+    }
+    return out;
+  }
+  function maskEmail(raw) {
+    var at = raw.indexOf("@");
+    if (at < 0) return "***";
+    var local = raw.slice(0, at), domain = raw.slice(at + 1);
+    var head = local.length >= 2 ? local.slice(0, 2) : local.slice(0, 1);
+    return head + "***@" + domain;
+  }
+  var PII_MASKERS = { rrn: maskRrn, card: maskCard, phone: maskEdges, acct: maskAcct, email: maskEmail };
+
+  function piiCandidates(text, rule) {
+    var out = [], i, spans;
+    function push(list) { for (var k = 0; k < list.length; k++) out.push(list[k]); }
+    if (rule === "rrn") {
+      spans = matches(RRN_HYPHEN, text).concat(matches(RRN_PLAIN, text));
+      for (i = 0; i < spans.length; i++) if (validRrn(text, spans[i][0], spans[i][1])) out.push(spans[i]);
+    } else if (rule === "card") {
+      spans = matches(CARD_SEP, text).concat(matches(CARD_PLAIN, text));
+      for (i = 0; i < spans.length; i++) if (validCard(text, spans[i][0], spans[i][1])) out.push(spans[i]);
+    } else if (rule === "phone") {
+      spans = matches(PHONE_MOBILE, text).concat(matches(PHONE_LAND, text));
+      for (i = 0; i < spans.length; i++) if (isBoundary(text, spans[i][0], spans[i][1])) out.push(spans[i]);
+    } else if (rule === "acct") {
+      spans = matches(ACCT, text);
+      for (i = 0; i < spans.length; i++) {
+        var d = digitsOf(text.slice(spans[i][0], spans[i][1]));
+        if (d.length >= 10 && d.length <= 16 && isBoundary(text, spans[i][0], spans[i][1])) out.push(spans[i]);
+      }
+    } else if (rule === "email") {
+      out = matches(EMAIL, text);
+    }
+    return out;
+  }
+
+  function scanPii(text) {
+    text = text || "";
+    if (!text) return [];
+    var claimed = [], found = [], r, i, j;
+    for (r = 0; r < PII_ORDER.length; r++) {
+      var rule = PII_ORDER[r];
+      var spans = piiCandidates(text, rule);
+      // 같은 시작이면 긴 것 먼저 (파이썬 쪽 정렬과 같게)
+      spans.sort(function (a, b) { return a[0] - b[0] || (b[1] - b[0]) - (a[1] - a[0]); });
+      for (i = 0; i < spans.length; i++) {
+        var s = spans[i][0], e = spans[i][1], clash = false;
+        for (j = 0; j < claimed.length; j++) if (s < claimed[j][1] && claimed[j][0] < e) { clash = true; break; }
+        if (clash) continue;
+        claimed.push([s, e]);
+        found.push({ type: rule, label: PII_LABELS[rule], start: s, end: e,
+                     masked: PII_MASKERS[rule](text.slice(s, e)), hard: wholeNumber(rule) });
+      }
+    }
+    found.sort(function (a, b) { return a.start - b.start; });
+    return found;
+  }
+  function wholeNumber(rule) { return rule === "rrn" || rule === "card"; }
+
+  function maskPii(text, findings) {
+    if (!text) return text;
+    var items = findings || scanPii(text);
+    if (!items.length) return text;
+    var out = "", cursor = 0;
+    items.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (f) {
+      out += text.slice(cursor, f.start) + f.masked;
+      cursor = f.end;
+    });
+    return out + text.slice(cursor);
+  }
+
+  function piiSummary(findings) {
+    var byType = {}, order = [];
+    (findings || []).forEach(function (f) {
+      if (!byType[f.type]) { byType[f.type] = { type: f.type, label: f.label, count: 0, hard: f.hard, samples: [] }; order.push(f.type); }
+      byType[f.type].count += 1;
+      if (byType[f.type].samples.length < 3 && byType[f.type].samples.indexOf(f.masked) < 0) byType[f.type].samples.push(f.masked);
+    });
+    var hardTotal = (findings || []).filter(function (f) { return f.hard; }).length;
+    var blockers = [];
+    order.forEach(function (t) {
+      if (byType[t].hard && blockers.indexOf(byType[t].label + "가 본문에 있습니다 — 마스킹 후 발송하세요") < 0) {
+        blockers.push(byType[t].label + "가 본문에 있습니다 — 마스킹 후 발송하세요");
+      }
+    });
+    return { total: (findings || []).length, hardTotal: hardTotal,
+             byType: order.map(function (t) { return byType[t]; }), blockers: blockers };
+  }
+
   var API = {
     normalize: normalize, isMobile: isMobile, isValid: isValid, mask: mask,
     byteLength: byteLength, classify: classify, variables: variables,
     render: render, parseCsv: parseCsv, parseRecipients: parseRecipients,
-    check: check, cost: cost, SMS_BYTES: SMS_BYTES, LMS_BYTES: LMS_BYTES
+    check: check, cost: cost, SMS_BYTES: SMS_BYTES, LMS_BYTES: LMS_BYTES,
+    scanPii: scanPii, maskPii: maskPii, piiSummary: piiSummary, PII_LABELS: PII_LABELS
   };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.SmsCore = API;

@@ -16,6 +16,10 @@ description: 문자 발신 콘솔(sms-send-console)을 고치거나 확장하거
 3. 비밀은 환경변수로만. `.env` 는 커밋하지 않는다(`.env.example` 만).
 4. 이력·로그·화면 어디에도 전체 번호를 남기지 않는다(`mask_number`).
 5. 변수 값이 비면 빈칸으로 보내지 않고 **차단**한다.
+6. **민감정보 가드(`app/pii.py`)는 화면과 서버가 같은 규칙을 쓴다.** 규칙을 바꾸면 `assets/core.js`의 `scanPii`/`maskPii`도 같이 고치고 `parity_check.py`에 표본을 더한다.
+   - 차단(hard)=주민등록번호·카드번호, 경고(warn)=전화·계좌·이메일. 새 유형을 차단으로 올리면 기존 사용자 흐름이 막히므로 CHANGELOG에 근거를 남긴다.
+   - API 응답에 원문을 싣지 않는다(가린 값만). 로그·이력도 같다.
+   - 변수로 본문에 들어가는 값도 검사한다 — `/api/send`는 치환 후 본문을 한 번 더 본다.
 
 ## 1. 검사 규칙 바꾸기 (예: 유선 번호 차단)
 
@@ -50,8 +54,9 @@ description: 문자 발신 콘솔(sms-send-console)을 고치거나 확장하거
 ## 5. 배포·점검
 
 ```bash
-python -m pytest -q                    # 43
-python scripts/parity_check.py         # 18 표본
+python -m pytest -q                    # 62
+python scripts/parity_check.py         # 27 표본
+python scripts/check_pii_ui.py         # 민감정보 가드 UI(브라우저)
 # 화면 감사(design-17-harness) 100.0 A+ 유지
 ```
 

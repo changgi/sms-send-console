@@ -90,6 +90,14 @@ select { min-height: 44px; }
 .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; color: var(--ink-soft); }
 .switch input { width: 44px; height: 44px; accent-color: var(--navy); flex: none; }
 
+/* 민감정보(PII) 사전 검사 */
+.pii-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pii-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 15px; padding: 8px 12px; border-left: 3px solid var(--rule-strong); background: rgba(27,58,87,.04); color: var(--ink-soft); }
+.pii-list li.hard { border-left-color: var(--signal); background: rgba(179,74,30,.08); }
+.pii-list li.empty { border-left-color: var(--ok); background: rgba(29,107,67,.07); }
+.pii-list b { color: var(--ink); }
+.pii-list code { font-family: var(--mono); font-size: 12.5px; background: rgba(27,58,87,.08); padding: 1px 6px; border-radius: 2px; }
+
 .tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); }
 table { border-collapse: collapse; width: 100%; font-size: 16px; min-width: 520px; }
 th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--rule); }
