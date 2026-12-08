@@ -220,6 +220,8 @@
 
   function ruleify(s) {
     if (!KO.test(s)) return null;
+    /* the DOM may use non-breaking spaces; rules are written with plain ones */
+    s = String(s).replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
     var out = s;
     for (var i = 0; i < RULES.length; i++) {
       var r = RULES[i], fmt = r[3] || '';
@@ -228,6 +230,17 @@
           out = out.replace(new RegExp(r[0], r[1] || 'g'), function (m, g1) {
             var t = eok(parseFloat(String(g1).replace(/,/g, '')));
             return t == null ? m : t;
+          });
+        } else if (fmt === 'map') {
+          /* replacement $n pulls capture n through the dictionary (station names…) */
+          out = out.replace(new RegExp(r[0], r[1] || 'g'), function () {
+            var caps = Array.prototype.slice.call(arguments, 1, -2);
+            return String(r[2]).replace(/\$(\d)/g, function (_, d) {
+              var g = caps[Number(d) - 1];
+              if (g == null) return '';
+              var t = lookup(g);
+              return t != null ? t : g;
+            });
           });
         } else {
           out = out.replace(new RegExp(r[0], r[1] || 'g'), r[2]);
@@ -407,11 +420,14 @@
     if (isEN) applyAll();
     buildSwitch();
     if (!isEN) return;
-    var pending = false;
+    /* run as soon as the page rewrites itself (live dashboards redraw every tick), but
+       never re-enter from our own edits */
+    var applying = false;
     var obs = new MutationObserver(function () {
-      if (pending) return;
-      pending = true;
-      setTimeout(function () { pending = false; applyAll(); }, 60);
+      if (applying) return;
+      applying = true;
+      try { applyAll(); } catch (e) { /* noop */ }
+      setTimeout(function () { applying = false; }, 16);
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
