@@ -263,7 +263,7 @@
         var a = ATTRS[j], v = el.getAttribute(a);
         if (!v || !KO.test(v)) continue;
         var t = lookup(v) || ruleify(v);
-        if (t != null) el.setAttribute(a, t);
+        if (t != null && t !== v) el.setAttribute(a, t);
       }
     }
   }
@@ -298,11 +298,17 @@
       if (r != null) jobs.push([n, r, 0]);
     }
     for (var i = 0; i < jobs.length; i++) {
-      if (!jobs[i][2]) { jobs[i][0].nodeValue = jobs[i][1]; continue; }
-      var raw = jobs[i][0].nodeValue;
-      var lead = (raw.match(/^\s*/) || [''])[0];
-      var trail = (raw.match(/\s*$/) || [''])[0];
-      jobs[i][0].nodeValue = lead + jobs[i][1] + trail;
+      var node = jobs[i][0], val;
+      if (jobs[i][2]) {
+        var raw = node.nodeValue;
+        var lead = (raw.match(/^\s*/) || [''])[0];
+        var trail = (raw.match(/\s*$/) || [''])[0];
+        val = lead + jobs[i][1] + trail;
+      } else {
+        val = jobs[i][1];
+      }
+      /* writing the same text back would still queue a mutation and spin the observer */
+      if (val !== node.nodeValue) node.nodeValue = val;
     }
   }
 
@@ -325,6 +331,10 @@
          scripts look these up after load */
       if (el.querySelector('[id],table,ul,ol,svg,canvas,pre,img,video,iframe,audio,input,select,textarea')
           && t.indexOf('id=') < 0) continue;
+      /* idempotent: a translation that still holds Korean (a source filename, a hanja cell)
+         must not be re-applied on every pass, or the observer would spin forever */
+      if (el.getAttribute('data-ls-en') === t) continue;
+      el.setAttribute('data-ls-en', t);
       el.innerHTML = t;
     }
   }
@@ -423,16 +433,22 @@
     if (!isEN) return;
     /* run as soon as the page rewrites itself (live dashboards redraw every tick), but
        never re-enter from our own edits */
-    var running = false, again = false;
+    /* Re-apply from a macrotask, never from a microtask: a page that redraws itself must be
+       allowed to paint, and a cheap periodic sweep covers live dashboards that rewrite text
+       between mutations. */
+    var timer = null;
     function pass() {
-      if (running) { again = true; return; }
-      running = true;
+      timer = null;
       try { applyAll(); } catch (e) { /* noop */ }
-      running = false;
-      if (again) { again = false; setTimeout(pass, 0); }
     }
-    var obs = new MutationObserver(pass);
+    function schedule() { if (!timer) timer = setTimeout(pass, 24); }
+    var obs = new MutationObserver(schedule);
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    var sweeps = 0;
+    var sweep = setInterval(function () {
+      pass();
+      if (++sweeps > 24) clearInterval(sweep);   /* ~10 s of cover for live redraws */
+    }, 400);
   }
 
   function boot() {
