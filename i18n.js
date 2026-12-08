@@ -441,7 +441,7 @@
       timer = null;
       try { applyAll(); } catch (e) { /* noop */ }
     }
-    function schedule() { if (!timer) timer = setTimeout(pass, 24); }
+    function schedule() { if (!timer) timer = setTimeout(pass, 0); }
     var obs = new MutationObserver(schedule);
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     var sweeps = 0;
