@@ -160,7 +160,7 @@
 "화면 검사를 신뢰하지 않습니다. 같은 규칙을": "The screen check is not trusted. The same rules are applied again by",
 "화이트리스트·한도": "Allow-list & quotas"
 };
-  var RULES = [["^\\s*(\\d+)명 · 중복 (\\d+) · 오류 (\\d+)\\s*$", "", "$1 recipients · $2 duplicate · $3 invalid"], ["^\\s*(\\d+)명\\s*$", "", "$1 recipients"], ["^\\s*약 ([\\d,]+)원\\s*$", "", "about KRW $1"], ["^(\\S+)님, (.+?) 교육 안내입니다\\.", "", "$1, this is a notice about the $2 training."], ["^(SMS|LMS) · (\\d[\\d,]*)바이트$", "", "$1 · $2 bytes"]];
+  var RULES = [["([0-9]+)명 · 오류 ([0-9]+)", "", "$1 recipients · $2 invalid"], ["^\\s*(\\d+)명 · 중복 (\\d+) · 오류 (\\d+)\\s*$", "", "$1 recipients · $2 duplicate · $3 invalid"], ["^\\s*(\\d+)명\\s*$", "", "$1 recipients"], ["^\\s*약 ([\\d,]+)원\\s*$", "", "about KRW $1"], ["^(\\S+)님, (.+?) 교육 안내입니다\\.", "", "$1, this is a notice about the $2 training."], ["^(SMS|LMS) · (\\d[\\d,]*)바이트$", "", "$1 · $2 bytes"]];
   var TITLE_EN = "SMS send console — check before you send";
   var META_EN = {"description": "Paste a list, write the body, and this console checks bytes, format, variables and the sender number before anything goes out. Mock sending is the default; real sending only happens when you configure it.", "og:title": "SMS send console — check before you send", "og:description": "Recipients, body, variables and sender number checked before sending. Mock by default; real sending needs explicit configuration.", "og:locale": "en_US"};
   var SITE_CSS = "";
