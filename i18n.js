@@ -447,8 +447,8 @@
     var sweeps = 0;
     var sweep = setInterval(function () {
       pass();
-      if (++sweeps > 24) clearInterval(sweep);   /* ~10 s of cover for live redraws */
-    }, 400);
+      if (++sweeps > 60) clearInterval(sweep);   /* ~9 s of cover for live redraws */
+    }, 150);
   }
 
   function boot() {
