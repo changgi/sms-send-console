@@ -23,6 +23,7 @@
 "010****5678 · LMS · 120바이트": "010****5678 · LMS · 120 bytes",
 "010-1111-2222 (예시 등록번호)": "010-1111-2222 (example registered number)",
 "02-1234-5678 (예시 대표번호)": "02-1234-5678 (example main line)",
+"0명": "0 recipients",
 "1 · 보내는 사람": "1 · Sender",
 "2 · 받는 사람": "2 · Recipients",
 "2026 · 송창기": "2026 · Song Chang-gi",
@@ -139,7 +140,7 @@
 "전화번호": "Phone number",
 "전화번호,이름,소속 010-1234-5678,김철수,기록관리과 010-2222-3333,이영희,교육센터 010-2222-3333,중복번호,교육센터 12345,잘못된번호,교육센터": "phone,name,team 010-1234-5678,Kim Cheol-su,Records Division 010-2222-3333,Lee Yeong-hui,Training Centre 010-2222-3333,Duplicate,Lee Yeong-hui 12345,Bad Number,Training Centre",
 "정보통신망법 제50조. 광고성 정보에는": "Network Act, Article 50. Advertising messages need",
-"정적 데모 · 실제 발송 없음": "Static demo · nothing is actually sent",
+"정적 데모 · 실제 발송 없음": "Static demo · nothing is sent",
 "정적 데모에서는 어떤 문자도 실제로 발송되지 않습니다": "In this static demo no message is ever actually sent",
 "직접 입력…": "Enter manually…",
 "처럼 가린 번호만 남습니다. 본문은 결과 CSV에만, 사용자가 원할 때만.": " — a masked number. The body is kept only in the results CSV, and only when you ask.",
@@ -422,13 +423,15 @@
     if (!isEN) return;
     /* run as soon as the page rewrites itself (live dashboards redraw every tick), but
        never re-enter from our own edits */
-    var applying = false;
-    var obs = new MutationObserver(function () {
-      if (applying) return;
-      applying = true;
+    var running = false, again = false;
+    function pass() {
+      if (running) { again = true; return; }
+      running = true;
       try { applyAll(); } catch (e) { /* noop */ }
-      setTimeout(function () { applying = false; }, 16);
-    });
+      running = false;
+      if (again) { again = false; setTimeout(pass, 0); }
+    }
+    var obs = new MutationObserver(pass);
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
