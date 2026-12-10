@@ -549,6 +549,27 @@ window.addEventListener("DOMContentLoaded", function () {
       }
     }
   });
+  /* 영문판(?lang=en): 샘플 명단·본문도 영문으로 채운다. 사전(DICT)은 문장을 바꾸지만
+     textarea 의 여러 줄은 한 줄로 접히므로, 데이터는 여기서 직접 넣는다. */
+  if ((document.documentElement.getAttribute("data-lang") || document.documentElement.lang || "ko") === "en") {
+    var rEl = $("recipients");
+    if (rEl) {
+      rEl.value = "phone,name,team\n" +
+        "010-1234-5678,Cheol-su Kim,Records Division\n" +
+        "010-2222-3333,Young-hui Lee,Training Centre\n" +
+        "010-2222-3333,Duplicate number,Training Centre\n" +
+        "12345,Invalid number,Training Centre";
+    }
+    var bEl = $("body");
+    if (bEl) {
+      bEl.value = "{name}, this is a notice about {team} training.\n" +
+        "· When: 15 December, 14:00\n" +
+        "· Where: Records Management Training Centre, 3rd floor\n" +
+        "Please reply to this number with any questions.";
+    }
+    update();
+  }
+
   $("sender").dispatchEvent(new Event("change"));
   $("year").textContent = new Date().getFullYear();
   update();

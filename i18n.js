@@ -158,9 +158,36 @@
 "형식": "Format",
 "형식이 잘못된 번호 1건은 발송에서 제외됩니다": "One number with a bad format is left out of the send",
 "화면 검사를 신뢰하지 않습니다. 같은 규칙을": "The screen check is not trusted. The same rules are applied again by",
-"화이트리스트·한도": "Allow-list & quotas"
+"화이트리스트·한도": "Allow-list & quotas",
+"주민등록번호": "Resident number",
+"카드번호": "Card number",
+"계좌번호": "Account number",
+"이메일": "E-mail",
+"수신번호": "Recipient number",
+"발신번호가 등록 목록에 없습니다(사전등록 필요)": "The sender number is not on the registered list (pre-registration required)",
+"본문이 비어 있습니다": "The body is empty",
+"광고성 문자에는 수신거부 안내가 필요합니다(정보통신망법 제50조)": "Advertising messages need an opt-out notice (Network Act, Art. 50)",
+"미등록": "not registered",
+"번호 필요": "number needed",
+"본문을 입력하세요": "Enter the body",
+"변수 없음": "no variables",
+"명단": "recipients",
+"경고": "warning",
+"성공": "Sent",
+"실패": "Failed",
+"복사됨": "Copied",
+"수동 복사": "Copy manually",
+"차단 사유를 먼저 해결해야 발송할 수 있습니다.": "Clear the blockers before sending.",
+"먼저 발송해 주세요.": "Send first.",
+"서버 응답을 표시합니다. 모의 발송 결과에는 dry- 식별자가 붙습니다.": "Showing the server response. Mock results carry a dry- identifier.",
+"화면에서 계산한 결과입니다(서버 미연결). 실제 발송은 일어나지 않았습니다.": "Computed on screen (no server). Nothing was actually sent.",
+"서버 응답이 없어 화면 결과로 대체했습니다.": "No server response — the on-screen result is shown instead.",
+"서버가 거부했습니다:": "The server refused:",
+"본문의 민감정보를 가렸습니다. 가린 뒤 내용을 다시 확인하고 발송하세요.": "Personal data in the body was masked. Read it again before sending.",
+"는": "is in",
+"API 연결 ·": "API connected ·"
 };
-  var RULES = [["([0-9]+)명 · 오류 ([0-9]+)", "", "$1 recipients · $2 invalid"], ["^\\s*(\\d+)명 · 중복 (\\d+) · 오류 (\\d+)\\s*$", "", "$1 recipients · $2 duplicate · $3 invalid"], ["^\\s*(\\d+)명\\s*$", "", "$1 recipients"], ["^\\s*약 ([\\d,]+)원\\s*$", "", "about KRW $1"], ["^(\\S+)님, (.+?) 교육 안내입니다\\.", "", "$1, this is a notice about the $2 training."], ["^(SMS|LMS) · (\\d[\\d,]*)바이트$", "", "$1 · $2 bytes"]];
+  var RULES = [["([0-9]+)명 · 오류 ([0-9]+)", "", "$1 recipients · $2 invalid"], ["^\\s*(\\d+)명 · 중복 (\\d+) · 오류 (\\d+)\\s*$", "", "$1 recipients · $2 duplicate · $3 invalid"], ["^\\s*(\\d+)명\\s*$", "", "$1 recipients"], ["^\\s*약 ([\\d,]+)원\\s*$", "", "about KRW $1"], ["^(\\S+)님, (.+?) 교육 안내입니다\\.", "", "$1, this is a notice about the $2 training."], ["^(SMS|LMS) · (\\d[\\d,]*)바이트$", "", "$1 · $2 bytes"], ["· (\\d[\\d,]*)바이트$", "", "· $1 bytes"], ["^형식이 잘못된 번호 (\\d+)건은 발송에서 제외됩니다$", "", "$1 malformed numbers are left out"], ["^변수 값이 비어 있는 수신자 (\\d+)명$", "", "$1 recipients missing a variable value"], ["^발송 전 검사 통과 — (\\d+)명에게 (.+) 1건씩$", "", "Pre-send check passed — one $2 each to $1 recipients"], ["^명단에 (.+)가 있습니다 — 변수로 본문에 들어가면 발송이 막힙니다$", "", "$1 is in the recipient list — it blocks sending if a variable puts it in the body"], ["^(.+)가 본문에 있습니다 — 마스킹 후 발송하세요$", "", "$1 is in the body — mask it before sending"], ["^LMS 한도를 (\\d+)바이트 초과합니다$", "", "over the LMS limit by $1 bytes"]];
   var TITLE_EN = "SMS send console — check before you send";
   var META_EN = {"description": "Paste a list, write the body, and this console checks bytes, format, variables and the sender number before anything goes out. Mock sending is the default; real sending only happens when you configure it.", "og:title": "SMS send console — check before you send", "og:description": "Recipients, body, variables and sender number checked before sending. Mock by default; real sending needs explicit configuration.", "og:locale": "en_US"};
   var SITE_CSS = "";
